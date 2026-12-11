@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AETHER — V3.1</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin:0; overflow:hidden; background:#101820; color:#f4f1df; font-family:system-ui,Segoe UI,sans-serif; }
+  canvas { display:block; }
+  #hud { position:fixed; inset:0; pointer-events:none; }
+  .panel { background:rgba(12,22,27,.78); border:1px solid rgba(222,208,155,.35); border-radius:12px; padding:12px 15px; box-shadow:0 8px 28px #0005; backdrop-filter:blur(5px); }
+  #brand { position:absolute; top:16px; left:16px; min-width:210px; }
+  #brand strong { letter-spacing:.22em; color:#e9d79b; font-size:19px; }
+  #brand small { display:block; color:#b8c5bc; margin-top:2px; }
+  #stats { position:absolute; top:16px; right:16px; width:220px; }
+  .stat { margin-top:8px; font-size:12px; color:#d7dfd4; }
+  .track { height:8px; border-radius:9px; background:#33423e; overflow:hidden; margin-top:4px; }
+  .fill { height:100%; width:100%; transition:width .2s; }
+  #hpFill { background:#d66b59; } #mpFill { background:#6b9fd6; }
+  #place { position:absolute; left:50%; top:18px; transform:translateX(-50%); text-align:center; min-width:190px; }
+  #place b { color:#e9d79b; letter-spacing:.08em; }
+  #help { position:absolute; left:16px; bottom:16px; max-width:390px; color:#d8dfd2; font-size:12px; line-height:1.6; }
+  #toast { position:absolute; left:50%; bottom:30px; transform:translateX(-50%); padding:10px 16px; opacity:0; transition:opacity .25s; }
+  #crosshair { position:absolute; left:50%; top:50%; width:5px; height:5px; border-radius:50%; background:#f7edc5; box-shadow:0 0 8px #fff; transform:translate(-50%,-50%); opacity:.6; }
+  #start { position:fixed; inset:0; display:grid; place-items:center; background:linear-gradient(#0b171dcc,#0b171d99); z-index:3; }
+  #start .card { width:min(460px,calc(100vw - 32px)); text-align:center; padding:28px; }
+  #start h1 { color:#ead79c; letter-spacing:.28em; margin:0 0 8px; }
+  #start p { color:#c5d0c5; line-height:1.55; }
+  button { border:0; border-radius:9px; background:#d5bd78; color:#1a211d; padding:11px 22px; font-weight:750; cursor:pointer; }
+  button:hover { background:#efdaa0; }
+  #hint { color:#9eae9f; font-size:11px; margin-top:13px; }
+  @media(max-width:600px){ #stats{top:auto;bottom:105px;width:165px} #brand{min-width:0} #place{top:92px} #help{max-width:calc(100vw - 32px);font-size:11px} }
+#modal{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:min(460px,calc(100vw - 28px));display:none;pointer-events:auto;z-index:4;text-align:center;max-height:75vh;overflow:auto}#modal button{margin:5px}#inventory{position:absolute;right:16px;bottom:16px;max-width:280px;display:none;pointer-events:auto}#inventory ul{padding-left:20px}#inventoryToggle{position:absolute;right:16px;bottom:16px;pointer-events:auto;padding:8px 13px}#hud.modal-open #crosshair{display:none}#interactHint{position:absolute;left:50%;bottom:105px;transform:translateX(-50%);background:#102520e8;border:1px solid #c8b77a;padding:9px 15px;border-radius:9px;display:none;text-align:center;font-size:13px;white-space:nowrap}#questStatus{position:absolute;top:115px;right:16px;width:220px;font-size:12px;line-height:1.5}#cameraHelp{font-size:11px;color:#e5d69f}
+</style>
+</head>
+<body>
+<div id="hud">
+  <div id="brand" class="panel"><strong>AETHER</strong><small>THE 3D ADVENTURE · V3.1</small></div>
+  <div id="place" class="panel"><b>LÀNG GIÓ</b><div style="font-size:11px;color:#bdc9bd;margin-top:3px">Vùng đất khởi đầu</div></div>
+  <div id="stats" class="panel">
+    <div><b id="playerName">NGƯỜI LANG THANG</b> <span style="float:right;color:#e9d79b">Lv. 1</span></div>
+    <div class="stat">HP <span id="hpText">100 / 100</span><div class="track"><div id="hpFill" class="fill"></div></div></div>
+    <div class="stat">MP <span id="mpText">50 / 50</span><div class="track"><div id="mpFill" class="fill"></div></div></div>
+    <div class="stat">EXP <span id="expText">0 / 100</span></div><div class="stat" style="display:flex;justify-content:space-between"><span>VÀNG</span><b id="gold">80</b></div>
+  </div>
+  <div id="crosshair"></div><div id="interactHint"></div><div id="questStatus" class="panel"></div>
+  <div id="help" class="panel">WASD: di chuyển · Chuột phải: xoay · Con lăn: zoom (4–14) · Shift: chạy · Space: nhảy<br>E: tương tác NPC/Slime · I: túi đồ · Esc: đóng cửa sổ<br>Khám phá 25 cột đá để nhận 5 vàng mỗi điểm.</div>
+  <div id="toast" class="panel"></div><div id="modal" class="panel" role="dialog" aria-modal="true"></div><button id="inventoryToggle" type="button">TÚI ĐỒ (I)</button><div id="inventory" class="panel"></div>
+</div>
+<div id="start">
+  <div class="card panel">
+    <h1>AETHER</h1>
+    <p>Một thế giới mới đang chờ người khám phá.<br>Đây là bản dựng 3D đầu tiên của dự án.</p>
+    <button id="play">BẮT ĐẦU PHIÊU LƯU</button>
+    <div id="hint">Máy tính: nhấn nút rồi click vào màn hình để khóa chuột.</div>
+  </div>
+</div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x9cc8d0);
+scene.fog = new THREE.Fog(0x9cc8d0, 26, 82);
+const camera = new THREE.PerspectiveCamera(65, innerWidth/innerHeight, .1, 150);
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.7));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xe4f5ff, 0x65734b, 2.0));
+const sun = new THREE.DirectionalLight(0xffedc4, 2.3);
+sun.position.set(-15,25,12); sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048); sun.shadow.camera.left=-35; sun.shadow.camera.right=35;
+sun.shadow.camera.top=35; sun.shadow.camera.bottom=-35; scene.add(sun);
+
+const mat = (color, roughness=1)=>new THREE.MeshStandardMaterial({color,roughness});
+const grassMat=mat(0x72965c), pathMat=mat(0xb9a477), woodMat=mat(0x79583a), leafMat=mat(0x3e704b);
+const stoneMat=mat(0x858b83), roofMat=mat(0x9b5941), waterMat=new THREE.MeshStandardMaterial({color:0x65b6c2,roughness:.25});
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(110,110),grassMat);
+ground.rotation.x=-Math.PI/2; ground.receiveShadow=true; scene.add(ground);
+
+function box(w,h,d,material,x,y,z, parent=scene){
+ const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material); m.position.set(x,y,z); m.castShadow=true; m.receiveShadow=true; parent.add(m); return m;
+}
+function tree(x,z,s=1){
+ const g=new THREE.Group(); g.position.set(x,0,z); scene.add(g);
+ const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.18*s,.27*s,1.5*s,6),woodMat); trunk.position.y=.75*s; trunk.castShadow=true; g.add(trunk);
+ for(let i=0;i<3;i++){ const crown=new THREE.Mesh(new THREE.ConeGeometry((1.05-i*.18)*s,1.65*s,7),leafMat); crown.position.y=(1.65+i*.65)*s; crown.castShadow=true; g.add(crown); }
+}
+function house(x,z){
+ const g=new THREE.Group(); g.position.set(x,0,z); scene.add(g);
+ const body=box(4,2.7,3.5,mat(0xd5bd8e),0,1.35,0,g);
+ const roof=new THREE.Mesh(new THREE.ConeGeometry(3.1,1.8,4),roofMat); roof.rotation.y=Math.PI/4; roof.position.y=3.5; roof.scale.z=.8; roof.castShadow=true; g.add(roof);
+ box(.85,1.65,.12,woodMat,0,.82,1.81,g);
+ box(.65,.65,.12,mat(0x8fc2c4),1.15,1.65,1.81,g);
+}
+function rock(x,z,s=1){
+ const m=new THREE.Mesh(new THREE.DodecahedronGeometry(s,0),stoneMat); m.position.set(x,s*.55,z); m.scale.y=.8; m.castShadow=true; m.receiveShadow=true; scene.add(m);
+}
+function makePath(x,z,w,d){ const m=new THREE.Mesh(new THREE.BoxGeometry(w,.035,d),pathMat); m.position.set(x,.02,z); m.receiveShadow=true; scene.add(m); }
+makePath(0,0,8,70); makePath(0,0,70,8);
+house(-7,-8); house(8,-9); house(-8,9);
+for(let i=0;i<38;i++){ let x=(Math.random()-.5)*76,z=(Math.random()-.5)*76; if(Math.abs(x)<12&&Math.abs(z)<12)continue; tree(x,z,.75+Math.random()*.65); }
+for(let i=0;i<22;i++){let x=(Math.random()-.5)*70,z=(Math.random()-.5)*70;if(Math.abs(x)<13&&Math.abs(z)<13)continue;rock(x,z,.35+Math.random()*.65);}
+// Scenic details, deterministic so saved positions remain stable between sessions.
+const flowerColors=[0xe9c3a0,0xd8d4ff,0xffdf78];for(let i=0;i<160;i++){const x=Math.sin(i*127.1)*43,z=Math.cos(i*91.7)*43;if(Math.abs(x)<5||Math.abs(z)<5)continue;const stem=new THREE.Mesh(new THREE.CylinderGeometry(.025,.035,.28,5),mat(0x4e8446));stem.position.set(x,.14,z);scene.add(stem);const bloom=new THREE.Mesh(new THREE.SphereGeometry(.13,6,5),mat(flowerColors[i%3]));bloom.position.set(x,.32,z);scene.add(bloom)}
+function lantern(x,z){const pole=box(.14,2.4,.14,woodMat,x,1.2,z);const lamp=new THREE.Mesh(new THREE.BoxGeometry(.45,.5,.45),new THREE.MeshStandardMaterial({color:0xffdd91,emissive:0xffac45,emissiveIntensity:.9}));lamp.position.set(x,2.5,z);scene.add(lamp)}
+[[-3,-5],[3,5],[-3,8],[3,-8]].forEach(([x,z])=>lantern(x,z));
+for(let i=0;i<8;i++){const a=i*Math.PI/4;const x=Math.cos(a)*17,z=Math.sin(a)*17;const stone=new THREE.Mesh(new THREE.CylinderGeometry(.9,1.1,1.5,7),stoneMat);stone.position.set(x,.75,z);stone.castShadow=true;scene.add(stone)}
+
+const keys={}; let yaw=0, pitch=.24, locked=false, toastTimer=0;
+const SAVE_KEY='aether_v3_0_save'; // Reuse V3.0 saves without resetting player progress
+const freshState=()=>({version:1,hp:100,mp:50,gold:80,exp:0,level:1,inventory:[],quest:'available',slimeHP:35,slimeAlive:true,discovered:[12],position:{x:0,z:0}});
+let state=freshState();
+function validateSave(data){if(!data||data.version!==1)return null;const s=freshState();for(const k of ['hp','mp','gold','exp','level','slimeHP']){if(!Number.isFinite(data[k])||data[k]<0)return null;s[k]=data[k]};if(!['available','active','completed'].includes(data.quest)||typeof data.slimeAlive!=='boolean')return null;s.quest=data.quest;s.slimeAlive=data.slimeAlive;s.inventory=Array.isArray(data.inventory)?data.inventory.filter(i=>i&&typeof i.id==='string'&&Number.isInteger(i.qty)&&i.qty>0).slice(0,100):[];s.discovered=Array.isArray(data.discovered)?[...new Set(data.discovered.filter(n=>Number.isInteger(n)&&n>=0&&n<25))]:[12];if(data.position&&Number.isFinite(data.position.x)&&Number.isFinite(data.position.z))s.position={x:THREE.MathUtils.clamp(data.position.x,-49,49),z:THREE.MathUtils.clamp(data.position.z,-49,49)};return s}
+try{const saved=localStorage.getItem(SAVE_KEY);if(saved)state=validateSave(JSON.parse(saved))||freshState()}catch(e){console.warn('Save unavailable',e)}
+let saveCooldown=0;
+function saveGame(){state.position={x:player.position.x,z:player.position.z};try{localStorage.setItem(SAVE_KEY,JSON.stringify(state))}catch(e){console.warn('Unable to save',e)}}
+function addGold(amount){if(!Number.isInteger(amount)||amount<0)throw Error('Invalid gold reward');state.gold+=amount;updateHUD();saveGame()}
+function addExp(amount){state.exp+=amount;while(state.exp>=state.level*100){state.exp-=state.level*100;state.level++;state.hp=100;state.mp=50;say('Lên cấp '+state.level+'!')}updateHUD();saveGame()}
+function addItem(id,qty=1){const item=state.inventory.find(i=>i.id===id);if(item)item.qty+=qty;else state.inventory.push({id,qty});saveGame();renderInventory()}
+
+
+// A 5x5 collection of discoverable region markers around the starting village.
+const regions = [
+ "Làng Gió","Đồng Cỏ Xanh","Rừng Thông","Hồ Sương","Bến Thuyền",
+ "Trang Trại","Đồi Cỏ","Rừng Sâu","Hang Đá","Mũi Đá",
+ "Phố Cũ","Chợ Đêm","Thành Cổ","Thung Lũng","Thác Trắng",
+ "Đồng Cát","Ốc Đảo","Đỉnh Núi","Đền Cổ","Cầu Mây",
+ "Bãi Biển","Hải Đăng","Đảo Nhỏ","Vườn Sao","Điện Aether"
+];
+const markers=[];
+for(let row=0;row<5;row++)for(let col=0;col<5;col++){
+ const x=(col-2)*22, z=(row-2)*22;
+ const base=new THREE.Mesh(new THREE.CylinderGeometry(.85,.85,.18,8),mat(0x45574a));base.position.set(x,.12,z);scene.add(base);
+ const gem=new THREE.Mesh(new THREE.OctahedronGeometry(.65),new THREE.MeshStandardMaterial({color:0x8be4d1,emissive:0x236c62,emissiveIntensity:1.1,roughness:.3}));
+ gem.position.set(x,1.25,z);gem.castShadow=true;scene.add(gem);
+ markers.push({x,z,gem,name:regions[row*5+col],seen:false});
+}
+state.discovered.forEach(i=>markers[i].seen=true);
+
+// V2 systems integrated only after isolating their state and event handlers.
+const villager=new THREE.Group();villager.position.set(3,0,-3);scene.add(villager);
+box(.7,1,.42,mat(0x9b7650),0,1.25,0,villager);
+const npcHead=new THREE.Mesh(new THREE.SphereGeometry(.3,8,6),mat(0xe0b58d));npcHead.position.y=2;villager.add(npcHead);
+const npcHat=new THREE.Mesh(new THREE.ConeGeometry(.48,.45,8),mat(0x62402c));npcHat.position.y=2.36;villager.add(npcHat);box(.82,.12,.49,mat(0xceb176),0,1.05,0,villager);
+const npcMarker=new THREE.Mesh(new THREE.OctahedronGeometry(.23),new THREE.MeshStandardMaterial({color:0xf1d77d,emissive:0x9b7932}));npcMarker.position.y=2.8;villager.add(npcMarker);
+const slime=new THREE.Group();slime.position.set(11,0,4);scene.add(slime);
+const slimeBody=new THREE.Mesh(new THREE.SphereGeometry(.8,12,10),new THREE.MeshStandardMaterial({color:0x55c58b,roughness:.45,emissive:0x123b25}));slimeBody.position.y=.65;slimeBody.scale.y=.75;slime.add(slimeBody);
+for(const x of [-.25,.25]){const eye=new THREE.Mesh(new THREE.SphereGeometry(.1,8,6),mat(0x17251d));eye.position.set(x,.78,.68);slime.add(eye)}
+const slimeCore=new THREE.PointLight(0x55ffab,1.2,5);slimeCore.position.y=.8;slime.add(slimeCore);
+slime.visible=state.slimeAlive;
+
+
+// Player: low-poly adventurer assembled from simple shapes.
+const player=new THREE.Group(); scene.add(player);
+const skin=mat(0xe0b58d), tunic=mat(0x3e6470), dark=mat(0x303a3c), goldMat=mat(0xc8a85d);
+const torso=new THREE.Mesh(new THREE.BoxGeometry(.85,1.05,.48),tunic);torso.position.y=1.35;torso.castShadow=true;player.add(torso);
+const head=new THREE.Mesh(new THREE.SphereGeometry(.34,8,6),skin);head.position.y=2.12;head.castShadow=true;player.add(head);
+const hair=new THREE.Mesh(new THREE.SphereGeometry(.36,8,5,0,Math.PI*2,0,Math.PI*.55),dark);hair.position.y=2.2;player.add(hair);
+const legL=box(.29,.72,.34,dark,-.23,.38,0,player), legR=box(.29,.72,.34,dark,.23,.38,0,player);
+const armL=box(.23,.78,.27,skin,-.57,1.35,0,player), armR=box(.23,.78,.27,skin,.57,1.35,0,player);
+box(.12,.9,.12,goldMat,.48,1.45,.28,player);
+// Additional layered RPG character details: shoulder pads, belt, cloak, boots and face.
+const cloak=box(.91,1.16,.10,mat(0x873e48),0,1.34,-.32,player);cloak.rotation.x=.10;
+box(.91,.15,.57,goldMat,0,1.01,0,player);
+for(const x of [-.58,.58]){const pad=new THREE.Mesh(new THREE.SphereGeometry(.24,9,7),mat(0x9c7950));pad.position.set(x,1.76,0);pad.scale.set(1.2,.55,1.15);player.add(pad)}
+for(const x of [-.23,.23])box(.34,.23,.46,mat(0x533d32),x,.12,.09,player);
+for(const x of [-.13,.13]){const eye=new THREE.Mesh(new THREE.SphereGeometry(.035,8,6),dark);eye.position.set(x,2.16,.31);player.add(eye)}
+player.position.set(state.position.x,0,state.position.z);
+
+const toast=document.getElementById('toast');
+function say(message){toast.textContent=message;toast.style.opacity=1;toastTimer=2.5;}
+function updateHUD(){
+ document.getElementById('hpText').textContent=`${state.hp} / 100`;
+ document.getElementById('mpText').textContent=`${state.mp} / 50`;
+ document.getElementById('hpFill').style.width=state.hp+'%';
+ document.getElementById('mpFill').style.width=(state.mp*2)+'%';
+ document.getElementById('gold').textContent=state.gold;
+ document.querySelector('#playerName').nextElementSibling.textContent='Lv. '+state.level;
+ document.querySelector('#expText').textContent=state.exp+' / '+(state.level*100);
+}
+const modal=document.getElementById('modal');let inCombat=false;
+function closeModal(){modal.style.display='none';document.getElementById('hud').classList.remove('modal-open')}
+function showModal(title,message,actions){Object.keys(keys).forEach(k=>keys[k]=false);if(document.pointerLockElement)document.exitPointerLock();modal.replaceChildren();const h=document.createElement('h2');h.textContent=title;const p=document.createElement('p');p.textContent=message;modal.append(h,p);for(const action of actions){const b=document.createElement('button');b.textContent=action.label;b.onclick=action.run;modal.append(b)}modal.style.display='block';document.getElementById('hud').classList.add('modal-open')}
+function talk(){const q=state.quest;if(q==='available')showModal('Người dân Làng Gió','Slime xanh đang đe dọa ngôi làng. Hãy giúp chúng tôi đánh bại nó!',[{label:'Nhận nhiệm vụ',run:()=>{state.quest='active';saveGame();updateQuestUI();closeModal();say('Đã nhận nhiệm vụ: Đánh bại Slime Xanh')}},{label:'Tạm biệt',run:closeModal}]);else if(q==='active')showModal('Người dân Làng Gió','Hãy đánh bại Slime Xanh ở phía đông.',[{label:'Đóng',run:closeModal}]);else showModal('Người dân Làng Gió','Cảm ơn bạn đã bảo vệ ngôi làng!',[{label:'Đóng',run:closeModal}])}
+function winBattle(){if(!state.slimeAlive)return;inCombat=false;state.slimeAlive=false;state.slimeHP=0;slime.visible=false;const questReward=state.quest==='active';if(questReward)state.quest='completed';addGold(12+(questReward?30:0));addExp(25+(questReward?40:0));addItem('slime_gel',1);saveGame();closeModal();updateQuestUI();say('Chiến thắng! +12 vàng, +25 EXP'+(questReward?' · Nhiệm vụ +30 vàng, +40 EXP':''))}
+function attack(skill=false){if(!inCombat)return;if(skill&&state.mp<10){say('Không đủ MP');return}if(skill)state.mp-=10;state.slimeHP-=skill?24:12+Math.floor(Math.random()*6);if(state.slimeHP<=0){winBattle();return}state.hp=Math.max(0,state.hp-8);updateHUD();saveGame();if(state.hp===0){inCombat=false;state.hp=100;state.mp=50;state.slimeHP=35;player.position.set(0,0,0);saveGame();closeModal();say('Bạn đã kiệt sức và trở về Làng Gió');return}showFight()}
+function showFight(){showModal('SLIME XANH','HP Slime: '+state.slimeHP+'/35 · HP: '+state.hp+'/100 · MP: '+state.mp+'/50',[{label:'Tấn công',run:()=>attack(false)},{label:'Kỹ năng Aether (10 MP)',run:()=>attack(true)},{label:'Rút lui',run:()=>{inCombat=false;closeModal();say('Bạn đã rút lui')}}])}
+function fight(){if(inCombat||!state.slimeAlive)return;inCombat=true;Object.keys(keys).forEach(k=>keys[k]=false);showFight()}
+function interact(){if(modal.style.display==='block')return;const d1=Math.hypot(player.position.x-villager.position.x,player.position.z-villager.position.z);const d2=Math.hypot(player.position.x-slime.position.x,player.position.z-slime.position.z);if(d1<3.2)talk();else if(state.slimeAlive&&d2<3.5)fight();else say('Không có đối tượng tương tác ở gần')}
+function updateQuestUI(){const el=document.getElementById('questStatus');el.textContent=state.quest==='available'?'NHIỆM VỤ · Gặp người dân ở Làng Gió':state.quest==='active'?'NHIỆM VỤ · Đánh bại Slime Xanh (+30 vàng, +40 EXP)':'NHIỆM VỤ · Đã hoàn thành: Slime Xanh';}updateQuestUI();
+const inventory=document.getElementById('inventory');function renderInventory(){inventory.replaceChildren();const h=document.createElement('h3');h.textContent='TÚI ĐỒ';inventory.append(h);if(!state.inventory.length){const p=document.createElement('p');p.textContent='Chưa có vật phẩm';inventory.append(p)}else{const ul=document.createElement('ul');for(const item of state.inventory){const li=document.createElement('li');li.textContent=(item.id==='slime_gel'?'Gel Slime':item.id)+' × '+item.qty;ul.append(li)}inventory.append(ul)}const b=document.createElement('button');b.textContent='Đóng';b.onclick=()=>inventory.style.display='none';inventory.append(b)}
+function toggleInventory(){if(document.pointerLockElement)document.exitPointerLock();renderInventory();inventory.style.display=inventory.style.display==='block'?'none':'block'}
+document.getElementById('inventoryToggle').onclick=toggleInventory;
+renderInventory();
+document.getElementById('play').addEventListener('click',()=>{
+ document.getElementById('start').style.display='none';
+ renderer.domElement.requestPointerLock?.();
+ say('Chào mừng đến với Làng Gió!');
+});
+document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===renderer.domElement;});
+let cameraDistance=7.5,rightDragging=false;const MIN_ZOOM=4,MAX_ZOOM=14;
+renderer.domElement.addEventListener('contextmenu',e=>e.preventDefault());
+renderer.domElement.addEventListener('mousedown',e=>{if(e.button===2&&!locked)rightDragging=true});
+document.addEventListener('mouseup',e=>{if(e.button===2)rightDragging=false});
+window.addEventListener('blur',()=>{rightDragging=false;Object.keys(keys).forEach(k=>keys[k]=false)});
+renderer.domElement.addEventListener('wheel',e=>{e.preventDefault();cameraDistance=THREE.MathUtils.clamp(cameraDistance+Math.sign(e.deltaY)*.85,MIN_ZOOM,MAX_ZOOM)},{passive:false});
+document.addEventListener('mousemove',e=>{if(locked||rightDragging){yaw-=e.movementX*.0025;pitch=THREE.MathUtils.clamp(pitch+e.movementY*.0018,-.1,.85);}});
+document.addEventListener('keydown',e=>{if(e.code==='Escape'){closeModal();return}if(e.code==='KeyI'&&!e.repeat){toggleInventory();return}if(e.code==='KeyE'&&!e.repeat){if(document.getElementById('start').style.display==='none')interact();return}keys[e.code]=true;if(['Space','ArrowUp','ArrowDown'].includes(e.code))e.preventDefault();});
+document.addEventListener('keyup',e=>keys[e.code]=false);
+renderer.domElement.addEventListener('click',()=>{if(document.getElementById('start').style.display==='none'&&!locked)renderer.domElement.requestPointerLock?.();});
+function updateCamera(){
+ const distance=cameraDistance, target=new THREE.Vector3(player.position.x,1.5+player.position.y,player.position.z);
+ const offset=new THREE.Vector3(Math.sin(yaw)*distance,2.8+pitch*4,Math.cos(yaw)*distance);
+ camera.position.copy(target).add(offset); camera.lookAt(target);
+}
+let jumpV=0, onGround=true, step=0;
+const clock=new THREE.Clock();
+function animate(){
+ requestAnimationFrame(animate);
+ const dt=Math.min(clock.getDelta(),.04);
+ const forward=(keys.KeyW?1:0)-(keys.KeyS?1:0), side=(keys.KeyD?1:0)-(keys.KeyA?1:0);
+ const moving=(forward!==0||side!==0)&&modal.style.display!=='block'&&document.getElementById('inventory').style.display!=='block';
+ if(moving){
+  const speed=(keys.ShiftLeft||keys.ShiftRight)?9:5.2;
+  const len=Math.hypot(forward,side)||1;
+  const f=forward/len, s=side/len;
+  player.position.x+=(-Math.sin(yaw)*f+Math.cos(yaw)*s)*speed*dt;
+  player.position.z+=(-Math.cos(yaw)*f-Math.sin(yaw)*s)*speed*dt;
+  player.rotation.y=Math.atan2(-Math.sin(yaw)*f+Math.cos(yaw)*s,-Math.cos(yaw)*f-Math.sin(yaw)*s);
+  step+=dt*10; legL.rotation.x=Math.sin(step)*.55; legR.rotation.x=-Math.sin(step)*.55;
+  armL.rotation.x=-Math.sin(step)*.35; armR.rotation.x=Math.sin(step)*.35;
+ } else {legL.rotation.x*=.8;legR.rotation.x*=.8;armL.rotation.x*=.8;armR.rotation.x*=.8;}
+ player.position.x=THREE.MathUtils.clamp(player.position.x,-49,49);
+ player.position.z=THREE.MathUtils.clamp(player.position.z,-49,49);
+ if(keys.Space&&onGround&&modal.style.display!=='block'&&document.getElementById('inventory').style.display!=='block'){jumpV=7;onGround=false;}
+ if(!onGround){player.position.y+=jumpV*dt;jumpV-=19*dt;if(player.position.y<=0){player.position.y=0;jumpV=0;onGround=true;}}
+ npcMarker.rotation.y+=dt;slime.position.y=Math.abs(Math.sin(clock.elapsedTime*2))*.16;slimeBody.scale.set(1+Math.sin(clock.elapsedTime*3)*.035,.75+Math.sin(clock.elapsedTime*3+1)*.04,1+Math.sin(clock.elapsedTime*3)*.035);markers.forEach(m=>{m.gem.rotation.y+=dt*.7;m.gem.position.y=1.25+Math.sin(clock.elapsedTime*2+m.x)*.12;});
+ const nearest=markers.reduce((a,b)=>Math.hypot(player.position.x-a.x,player.position.z-a.z)<Math.hypot(player.position.x-b.x,player.position.z-b.z)?a:b);
+ if(Math.hypot(player.position.x-nearest.x,player.position.z-nearest.z)<3.2&&!nearest.seen){
+  nearest.seen=true; state.discovered.push(markers.indexOf(nearest)); addGold(5); say('Đã khám phá: '+nearest.name+' · +5 vàng');
+ }
+ document.querySelector('#place b').textContent=nearest.name;const hint=document.getElementById('interactHint');const dn=Math.hypot(player.position.x-villager.position.x,player.position.z-villager.position.z),ds=Math.hypot(player.position.x-slime.position.x,player.position.z-slime.position.z);const hintText=dn<3.2?'[E] Trò chuyện với người dân':state.slimeAlive&&ds<3.5?'[E] Chiến đấu với Slime':'';hint.textContent=hintText;hint.style.display=hintText&&modal.style.display!=='block'?'block':'none';
+ if(toastTimer>0){toastTimer-=dt;if(toastTimer<=0)toast.style.opacity=0;}
+ saveCooldown+=dt;if(saveCooldown>5){saveCooldown=0;saveGame()}updateCamera(); renderer.render(scene,camera);
+}
+updateHUD(); updateCamera(); animate();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+</script>
+</body>
+</html>
